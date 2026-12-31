@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>TERRA MORTA — Etapa 2</title>
+<title>TERRA MORTA — Etapa 3</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,12 +13,13 @@
 <div id="hud">
   <div id="hud-left">
     <span id="hud-title">TERRA MORTA</span>
-    <span id="hud-stage">Etapa 2 · zumbis e combate</span>
+    <span id="hud-stage">Etapa 3 · saque e inventário</span>
     <span id="hud-vida"><span id="hud-vida-texto">Vida 100</span><span id="hud-vida-barra"><span id="hud-vida-fill"></span></span></span>
     <span id="hud-arma">Taco · zumbis: 6</span>
+    <span id="hud-peso">Mochila 1.2/12 kg</span>
   </div>
   <div id="hud-right">
-    <span id="hud-hint">WASD anda · clique ataca · 1-4/Q arma · R recarrega · E interage · I inventário</span>
+    <span id="hud-hint">WASD anda · clique ataca · E saqueia/pega · I mochila · 1-4/Q arma · R recarrega</span>
     <span id="hud-fps">-- FPS</span>
   </div>
 </div>
@@ -27,27 +28,41 @@
 <div id="toast" class="hidden"></div>
 <div id="night" class="hidden"><span>Prévia de noite — ciclo completo na Etapa 5</span></div>
 
-<!-- Inventário (prévia visual; saque e peso são a Etapa 3) -->
+<!-- Mochila (Etapa 3): itens empilháveis, peso, usar/equipar/largar -->
 <div id="inventory" class="hidden">
-  <h2>Mochila <small>(prévia)</small></h2>
+  <h2><img id="inv-icon" alt=""> Mochila</h2>
+  <p id="inv-peso">Peso 0/12 kg</p>
+  <div id="inv-peso-barra"><span id="inv-peso-fill"></span></div>
   <div id="inv-grid"></div>
-  <p>Saquear móveis, pegar itens e peso da mochila chegam na <b>Etapa 3</b>.</p>
+  <p>Comer, beber e curativo restauram vida. Mochila pesada deixa você lento.</p>
   <button id="inv-close" type="button">Fechar (I)</button>
+</div>
+
+<!-- Saque de móvel (Etapa 3) -->
+<div id="loot" class="hidden">
+  <h2 id="loot-title">Armário</h2>
+  <p id="loot-peso">Mochila 0/12 kg</p>
+  <div id="loot-list"></div>
+  <div class="loot-btns">
+    <button id="loot-all" type="button">Pegar tudo</button>
+    <button id="loot-close" type="button">Fechar (E)</button>
+  </div>
+  <p class="loot-hint">Remexer faz barulho: zumbi perto vem ver o que é.</p>
 </div>
 
 <!-- Menu inicial -->
 <div id="menu">
   <div id="menu-box">
     <h1>TERRA MORTA</h1>
-    <p class="subtitle">Sobrevivência zumbi isométrica · Etapa 2</p>
-    <p class="desc">Agora eles caçam: enxergam, ouvem o tiro de longe e vêm em grupo.
-      Lute com taco, faca, machado e pistola — mas cuidado, munição é pouca
-      e a caixa extra fica no mercado.</p>
+    <p class="subtitle">Sobrevivência zumbi isométrica · Etapa 3</p>
+    <p class="desc">Você começa só com o taco. Saqueie armários, geladeiras e as
+      prateleiras do mercado, pegue faca, machado e pistola do chão e cuide
+      do peso da mochila — pesado, você corre menos dos mortos.</p>
     <button id="btn-play" type="button">▶ Jogar</button>
     <p id="boot-status" class="desc">Carregando o motor do jogo…</p>
     <div class="controls">
-      <p><b>PC:</b> WASD anda · mouse mira · <b>clique</b> ataca/atira · <b>1-4/Q</b> troca de arma · <b>R</b> recarrega · <b>E</b> interage · <b>I</b> inventário</p>
-      <p><b>Celular:</b> joystick anda · botão <b>vermelho</b> ataca (mira automática) · <b>⇄</b> troca de arma · <b>E</b> interage · <b>I</b> inventário</p>
+      <p><b>PC:</b> WASD anda · mouse mira · <b>clique</b> ataca/atira · <b>E</b> saqueia/pega · <b>I</b> mochila · <b>1-4/Q</b> arma · <b>R</b> recarrega</p>
+      <p><b>Celular:</b> joystick anda · botão <b>vermelho</b> ataca (mira automática) · <b>E</b> saqueia/pega · <b>I</b> mochila · <b>⇄</b> troca de arma</p>
     </div>
   </div>
 </div>

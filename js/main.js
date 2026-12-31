@@ -1,10 +1,10 @@
-// TERRA MORTA — Etapa 2: zumbis e combate (sobre a Etapa 1 aprovada).
+// TERRA MORTA — Etapa 3: saque e inventário (sobre Etapas 1-2 aprovadas).
 // Sobrevivência zumbi estilo Project Zomboid, com nome, mapa e arte próprios
 // (as 24 imagens do Rodrigo, embutidas em js/assets.js).
 //
-// Zumbis enxergam, ouvem, perseguem em grupo e atacam; jogador luta com
-// taco/faca/machado/pistola. Saque, necessidades, noite completa, base e
-// salvamento entram nas Etapas 3 a 5, nesta ordem:
+// Zumbis enxergam, ouvem, perseguem em grupo e atacam; jogador saqueia
+// móveis, carrega mochila com peso e pega armas do chão. Necessidades,
+// noite completa, base e salvamento entram nas Etapas 4-5, nesta ordem:
 //   1) imagens, mapa e movimento   2) zumbis e combate
 //   3) saque e inventário          4) necessidades e ferimentos
 //   5) noite, base e salvamento
@@ -59,7 +59,7 @@ const ZOMBIES = [ // [sprite, x, y, vida, velocidade]
   ['zumbi-gordo', 21, 12, 150, 1.12], ['zumbi-magro', 6, 21, 70, 1.95],
   ['zumbi-policial', 15, 19, 115, 1.5], ['zumbi-medico', 24, 9, 95, 1.45],
 ];
-// Armas da Etapa 2 (pegar do chão/peso é a Etapa 3; já vem com as 4).
+// Armas (Etapa 2); na Etapa 3 começam no chão, só o taco vem na mão.
 const WEAPONS = [
   { id: 'taco',    name: 'Taco',    type: 'melee', dmg: 20, range: 1.4,  cd: 430 },
   { id: 'faca',    name: 'Faca',    type: 'melee', dmg: 13, range: 1.1,  cd: 260 },
@@ -67,6 +67,21 @@ const WEAPONS = [
   { id: 'pistola', name: 'Pistola', type: 'gun',   dmg: 48, range: 9.5,  cd: 400 },
 ];
 const MAG_SIZE = 8;
+// Etapa 3: itens da mochila. Comer/beber/curativo restaura vida por
+// enquanto (fome/sede de verdade são a Etapa 4).
+const ITEM_DEFS = {
+  lata:     { name: 'Lata de comida',   weight: 0.5, heal: 12, icon: 'icon-lata' },
+  barra:    { name: 'Barra de cereal',  weight: 0.2, heal: 6,  icon: 'icon-barra' },
+  agua:     { name: 'Garrafa de água',  weight: 0.6, heal: 8,  icon: 'icon-agua' },
+  curativo: { name: 'Curativo',         weight: 0.3, heal: 35, icon: 'icon-curativo' },
+  balas:    { name: 'Munição (6 balas)', weight: 0.4, ammo: 6, icon: 'icon-balas' },
+  taco:     { name: 'Taco',    weight: 1.2, weapon: 0, icon: 'taco' },
+  faca:     { name: 'Faca',    weight: 0.4, weapon: 1, icon: 'faca' },
+  machado:  { name: 'Machado', weight: 2.0, weapon: 2, icon: 'machado' },
+  pistola:  { name: 'Pistola', weight: 1.0, weapon: 3, icon: 'pistola' },
+};
+const BAG_CAPACITY = 12;   // kg; acima disso não pega mais nada
+const BAG_COMFORT = 8;     // acima disso o peso começa a deixar lento
 const NPC = { sprite: 'sobrevivente-mulher', x: 7, y: 10 };
 const CAR = { x: 13.5, y: 9.5 };
 const CORPSE = { x: 10, y: 17 };
@@ -90,7 +105,13 @@ class GameScene extends Phaser.Scene {
     this.zombies = [];
     this.hp = 100; this.maxHp = 100;
     this.weaponIdx = 0;
-    this.ammo = MAG_SIZE; this.reserve = 16;
+    this.ammo = 0; this.reserve = 0; // pistola do mercado vem com pente cheio
+    // Etapa 3: começa só com o taco; o resto pega do chão/saqueia.
+    this.bag = { taco: 1 };
+    this.furniture = [];   // móveis saqueáveis {key,x,y,label,spr,loot,looted}
+    this.groundItems = []; // itens largados/pegáveis no chão
+    this.lootOpen = null;  // móvel com painel de saque aberto
+    this.iconUrls = {};    // ícones gerados por código (data URL p/ DOM)
     this.lastAttack = 0; this.reloadingUntil = 0;
     this.dead = false;
     this.noiseTimer = 0;
@@ -123,6 +144,7 @@ class GameScene extends Phaser.Scene {
 
   buildAll() {
     this.makeShadowTexture();
+    this.makeIconTextures();
     this.buildGround();
     this.buildBuildings();
     this.buildProps();
@@ -263,46 +285,27 @@ class GameScene extends Phaser.Scene {
       .setDisplaySize(168, 78).setDepth(depthOf(CORPSE.x, CORPSE.y, -2));
     this.interactables.push({
       x: CORPSE.x, y: CORPSE.y, label: () => 'Corpo no chão',
-      action: () => this.toast('Alguém não teve sorte. Examinar corpos chega com o saque, na Etapa 3.'),
+      action: () => this.toast('Alguém não teve sorte. Nada de útil nos bolsos.'),
     });
-    // Móveis (bloqueiam; saque é a Etapa 3).
-    for (const [key, x, y, label] of FURNITURE) {
+    // Móveis saqueáveis (Etapa 3): loot determinístico por móvel.
+    FURNITURE.forEach(([key, x, y, label], idx) => {
       this.shadow(x, y, 1.1);
       const p = iso(x, y);
-      this.add.image(p.x, p.y + 8, key)
+      const spr = this.add.image(p.x, p.y + 8, key)
         .setOrigin(0.5, 0.94).setDisplaySize(key === 'armario' ? 74 : 76, 128)
         .setDepth(depthOf(x, y));
       this.blocked.add(x + ',' + y);
+      const furn = { key, x, y, label, spr, loot: this.rollLoot(key, label, idx), looted: false };
+      this.furniture.push(furn);
       this.interactables.push({
-        x, y, label: () => label,
-        action: () => this.toast(`${label}: saque e inventário chegam na Etapa 3.`),
+        x, y, furn,
+        label: () => furn.loot.length ? `Saquear ${label.toLowerCase()}` : `${label} (vazio)`,
+        action: () => this.openLoot(furn),
       });
-    }
-    // Armas e munição visíveis no chão (pegar é a Etapa 3).
+    });
+    // Armas e caixa de munição no chão: pegáveis com E (Etapa 3).
     for (const [key, x, y, label] of ITEMS) {
-      this.shadow(x, y, 0.8);
-      const p = iso(x, y);
-      const spr = this.add.image(p.x, p.y - 6, key)
-        .setDisplaySize(key === 'municao' ? 62 : 72, key === 'municao' ? 63 : 66)
-        .setDepth(depthOf(x, y, -1));
-      this.tweens.add({
-        targets: spr, y: p.y - 13, duration: 900, yoyo: true, repeat: -1,
-        ease: 'Sine.easeInOut', delay: (x * 7 + y * 13) % 500,
-      });
-      const it = {
-        x, y, label: () => label, spr,
-        action: () => {
-          if (key === 'municao' && !it.used) {
-            it.used = true; this.reserve += 12; spr.setVisible(false);
-            this.updateCombatHud();
-            this.toast('Caixa de munição: +12 balas na reserva. Aperte R para recarregar.');
-            this.playSound('reload');
-          } else {
-            this.toast(`${label}: você já tem essa arma. Pegar do chão e peso chegam na Etapa 3.`);
-          }
-        },
-      };
-      this.interactables.push(it);
+      this.spawnGroundItem(key === 'municao' ? 'caixa-municao' : key, x, y, 1, label);
     }
   }
 
@@ -384,12 +387,12 @@ class GameScene extends Phaser.Scene {
       if (!this.playing && (k === 'enter' || k === ' ')) this.startGame();
       else if (this.playing && k === ' ') this.attack();
       else if (this.playing && ['1', '2', '3', '4'].includes(k)) this.equip(Number(k) - 1);
-      else if (this.playing && k === 'q') this.equip((this.weaponIdx + 1) % WEAPONS.length);
+      else if (this.playing && k === 'q') this.cycleWeapon();
       else if (this.playing && k === 'r') this.reload();
       else if (this.playing && k === 'e') this.interact();
       else if (this.playing && k === 'i') this.toggleInventory();
       else if (this.playing && k === 'n') document.getElementById('night').classList.toggle('hidden');
-      else if (k === 'escape') document.getElementById('inventory').classList.add('hidden');
+      else if (k === 'escape') { this.toggleInventory(false); this.closeLoot(); }
     });
     window.addEventListener('keyup', (e) => this.keysDown.delete(e.key.toLowerCase()));
     this.input.on('pointermove', (pointer) => {
@@ -403,6 +406,8 @@ class GameScene extends Phaser.Scene {
       if (this.playing && pointer.pointerType !== 'touch') this.attack();
     });
     document.getElementById('inv-close').addEventListener('click', () => this.toggleInventory(false));
+    document.getElementById('loot-close').addEventListener('click', () => this.closeLoot());
+    document.getElementById('loot-all').addEventListener('click', () => this.takeAllLoot());
     document.getElementById('btn-e').addEventListener('touchstart', (e) => {
       e.preventDefault(); if (this.playing) this.interact();
     }, { passive: false });
@@ -414,7 +419,7 @@ class GameScene extends Phaser.Scene {
       e.preventDefault(); if (this.playing) this.attack();
     }, { passive: false });
     document.getElementById('btn-troca').addEventListener('touchstart', (e) => {
-      e.preventDefault(); if (this.playing) this.equip((this.weaponIdx + 1) % WEAPONS.length);
+      e.preventDefault(); if (this.playing) this.cycleWeapon();
     }, { passive: false });
     this.setupJoystick();
     this.isTouch = 'ontouchstart' in window || innerWidth < 820;
@@ -463,18 +468,15 @@ class GameScene extends Phaser.Scene {
   }
 
   setupHud() {
-    // Ícones do inventário-prévia usam os mesmos sprites do jogo.
-    const grid = document.getElementById('inv-grid');
-    const slots = [['taco', 'Taco'], ['faca', 'Faca'], ['machado', 'Machado'],
-                   ['pistola', 'Pistola'], ['municao', 'Munição']];
-    grid.innerHTML = slots.map(([key, label]) =>
-      `<div class="inv-slot"><img src="${window.SPRITES[key]}" alt="${label}"><div>${label}</div></div>`
-    ).join('');
+    const invIcon = document.getElementById('inv-icon');
+    if (invIcon && this.iconUrls['icon-mochila']) invIcon.src = this.iconUrls['icon-mochila'];
     this.fpsEl = document.getElementById('hud-fps');
+    this.pesoEl = document.getElementById('hud-peso');
     this.hpBarEl = document.getElementById('hud-vida-fill');
     this.hpTextEl = document.getElementById('hud-vida-texto');
     this.weaponEl = document.getElementById('hud-arma');
     this.updateCombatHud();
+    this.renderInventory();
     this.promptEl = document.getElementById('prompt');
     this.toastEl = document.getElementById('toast');
     this.toastTimer = null;
@@ -489,14 +491,28 @@ class GameScene extends Phaser.Scene {
     document.getElementById('menu').classList.add('hidden');
     this.initAudio(); // só após gesto do jogador: não trava o boot
     if (!skipMenu) this.toast(this.isTouch
-      ? 'Joystick anda · botão vermelho ataca · ⇄ troca de arma. Eles ouvem o tiro!'
-      : 'Clique ataca/atira · 1-4 ou Q troca de arma · R recarrega. Eles ouvem o tiro!');
+      ? 'Você só tem o taco. Saqueie móveis com E e pegue armas do chão!'
+      : 'Você só tem o taco. Saqueie móveis com E, pegue armas do chão, I abre a mochila.');
   }
 
   // ------------------------------------------------------------ combate
   weapon() { return WEAPONS[this.weaponIdx]; }
 
+  ownsWeapon(idx) { return (this.bag[WEAPONS[idx].id] || 0) > 0; }
+
+  cycleWeapon() {
+    for (let i = 1; i <= WEAPONS.length; i++) {
+      const idx = (this.weaponIdx + i) % WEAPONS.length;
+      if (this.ownsWeapon(idx)) { this.equip(idx); return; }
+    }
+    this.toast('Você só tem o ' + this.weapon().name.toLowerCase() + ' por enquanto.');
+  }
+
   equip(idx) {
+    if (!this.ownsWeapon(idx)) {
+      this.toast('Você ainda não tem ' + WEAPONS[idx].name.toLowerCase() + '. Procure no mapa e saqueie!');
+      return;
+    }
     this.weaponIdx = idx;
     this.updateCombatHud();
     this.toast('Arma: ' + this.weapon().name +
@@ -515,6 +531,12 @@ class GameScene extends Phaser.Scene {
     this.weaponEl.textContent = w.name +
       (w.type === 'gun' ? ` · ${this.ammo}/${this.reserve} balas` : '') +
       ` · zumbis: ${alive}`;
+    if (this.pesoEl) {
+      const kg = this.bagWeight();
+      this.pesoEl.textContent = `Mochila ${kg.toFixed(1)}/${BAG_CAPACITY} kg` +
+        (kg > BAG_COMFORT ? ' · pesado, você está lento!' : '');
+      this.pesoEl.style.color = kg > BAG_COMFORT ? '#e0a458' : '';
+    }
   }
 
   aimDir() {
@@ -552,7 +574,8 @@ class GameScene extends Phaser.Scene {
   }
 
   attack() {
-    if (!this.playing || this.dead) return;
+    if (!this.playing || this.dead || this.lootOpen) return;
+    if (!document.getElementById('inventory').classList.contains('hidden')) return;
     const now = this.time.now;
     const w = this.weapon();
     if (now - this.lastAttack < w.cd || now < this.reloadingUntil) return;
@@ -563,7 +586,7 @@ class GameScene extends Phaser.Scene {
         this.lastAttack = now;
         this.playSound('empty');
         this.toast(this.reserve > 0 ? 'Sem balas no pente! Aperte R para recarregar.'
-                                    : 'Sem munição! A caixa no mercado tem mais.');
+                                    : 'Sem munição! Saqueie móveis e pegue a caixa no mercado.');
         return;
       }
       this.lastAttack = now;
@@ -833,6 +856,9 @@ class GameScene extends Phaser.Scene {
       else if (kind === 'empty') tone(900, 700, 0.05, 0.12, 'square');
       else if (kind === 'reload') { tone(500, 300, 0.06, 0.15, 'square'); setTimeout(() => this.playSound('click'), 350); }
       else if (kind === 'click') tone(700, 500, 0.04, 0.1, 'square');
+      else if (kind === 'loot') { noise(0.16, 1400, 0.14); tone(420, 640, 0.09, 0.08, 'square'); }
+      else if (kind === 'pickup') tone(520, 880, 0.09, 0.12, 'square');
+      else if (kind === 'eat') { tone(300, 180, 0.14, 0.16, 'triangle'); setTimeout(() => this.playSound('click'), 160); }
     } catch (e) { /* som é enfeite: nunca quebra o jogo */ }
   }
 
@@ -846,10 +872,12 @@ class GameScene extends Phaser.Scene {
   toggleInventory(force) {
     const el = document.getElementById('inventory');
     const show = force !== undefined ? force : el.classList.contains('hidden');
+    if (show) { this.closeLoot(); this.renderInventory(); }
     el.classList.toggle('hidden', !show);
   }
 
   interact() {
+    if (this.lootOpen && this.near && this.near.furn === this.lootOpen) { this.closeLoot(); return; }
     if (this.near) this.near.action();
   }
 
@@ -929,7 +957,7 @@ class GameScene extends Phaser.Scene {
       const gx = (ix + iy) / 2;
       const gy = (iy - ix) / 2;
       const gl = Math.hypot(gx, gy) || 1;
-      const step = PLAYER_SPEED * dt * Math.min(1, Math.hypot(ix, iy));
+      const step = PLAYER_SPEED * this.speedFactor() * dt * Math.min(1, Math.hypot(ix, iy));
       const nx = this.player.x + (gx / gl) * step;
       const ny = this.player.y + (gy / gl) * step;
       if (!this.collides(nx, this.player.y)) this.player.x = nx;
@@ -980,6 +1008,330 @@ class GameScene extends Phaser.Scene {
     }
   }
 
+  // ------------------------------------------------- Etapa 3: saque/inventário
+  // Loot determinístico por móvel (seed pelo índice/posição): cada partida
+  // o mesmo móvel rende o mesmo; saqueado, fica vazio e marcado.
+  rollLoot(key, label, idx) {
+    let seed = (idx + 1) * 2654435761 % 4294967296;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+    const loot = [];
+    const add = (id, qty) => { if (qty > 0) loot.push({ id, qty }); };
+    const mercado = label.toLowerCase().includes('mercado');
+    if (key === 'geladeira') {
+      add('agua', mercado ? 3 : 2);
+      add('lata', mercado ? 2 : 1);
+      if (rnd() > 0.55) add('barra', 1);
+    } else if (mercado) { // prateleira do mercado: farta, mas barulhenta
+      add('lata', 2); add('barra', 2); add('agua', 1);
+      if (rnd() > 0.35) add('balas', 1);
+      if (rnd() > 0.6) add('curativo', 1);
+    } else { // armário de casa
+      add('curativo', 1); add('barra', 1);
+      if (rnd() > 0.5) add('lata', 1);
+      if (rnd() > 0.65) add('balas', 1);
+      if (rnd() > 0.8) add('agua', 1);
+    }
+    return loot;
+  }
+
+  bagWeight() {
+    let kg = 0;
+    for (const [id, qty] of Object.entries(this.bag)) {
+      if (ITEM_DEFS[id]) kg += ITEM_DEFS[id].weight * qty;
+    }
+    return Math.round(kg * 10) / 10;
+  }
+
+  // Sobrepeso: acima do conforto desacelera até ~62% no limite.
+  speedFactor() {
+    const kg = this.bagWeight();
+    if (kg <= BAG_COMFORT) return 1;
+    const t = Math.min(1, (kg - BAG_COMFORT) / (BAG_CAPACITY - BAG_COMFORT));
+    return 1 - t * 0.38;
+  }
+
+  canCarry(id, qty = 1) {
+    return this.bagWeight() + ITEM_DEFS[id].weight * qty <= BAG_CAPACITY + 0.001;
+  }
+
+  addItem(id, qty = 1, quiet = false) {
+    if (!this.canCarry(id, qty)) {
+      if (!quiet) this.toast(`Mochila cheia (${this.bagWeight().toFixed(1)}/${BAG_CAPACITY} kg)! Largue algo com I.`);
+      return false;
+    }
+    this.bag[id] = (this.bag[id] || 0) + qty;
+    this.updateCombatHud();
+    return true;
+  }
+
+  removeItem(id, qty = 1) {
+    if ((this.bag[id] || 0) < qty) return false;
+    this.bag[id] -= qty;
+    if (this.bag[id] <= 0) delete this.bag[id];
+    this.updateCombatHud();
+    return true;
+  }
+
+  openLoot(furn) {
+    document.getElementById('inventory').classList.add('hidden');
+    this.lootOpen = furn;
+    this.renderLoot();
+    document.getElementById('loot').classList.remove('hidden');
+    // Remexer móvel faz barulho: zumbi próximo vem investigar.
+    this.emitNoise(furn.x, furn.y, 3);
+    this.playSound('loot');
+  }
+
+  closeLoot() {
+    this.lootOpen = null;
+    const el = document.getElementById('loot');
+    if (el) el.classList.add('hidden');
+  }
+
+  renderLoot() {
+    const furn = this.lootOpen;
+    if (!furn) return;
+    document.getElementById('loot-title').textContent = furn.label;
+    document.getElementById('loot-peso').textContent =
+      `Mochila ${this.bagWeight().toFixed(1)}/${BAG_CAPACITY} kg`;
+    const list = document.getElementById('loot-list');
+    if (!furn.loot.length) {
+      list.innerHTML = '<p class="panel-empty">Vazio. Já foi saqueado.</p>';
+    } else {
+      list.innerHTML = furn.loot.map((entry, i) => {
+        const def = ITEM_DEFS[entry.id];
+        return `<div class="loot-row">
+          <img src="${this.itemIconUrl(entry.id)}" alt="">
+          <span class="loot-name">${def.name} ×${entry.qty}</span>
+          <span class="loot-kg">${(def.weight * entry.qty).toFixed(1)} kg</span>
+          <button type="button" data-loot="${i}">Pegar</button>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('button[data-loot]').forEach(btn => {
+        btn.addEventListener('click', () => this.takeLoot(Number(btn.dataset.loot)));
+      });
+    }
+    document.getElementById('loot-all').disabled = !furn.loot.length;
+  }
+
+  takeLoot(index) {
+    const furn = this.lootOpen;
+    if (!furn || !furn.loot[index]) return false;
+    const entry = furn.loot[index];
+    // Pega o que couber (unidade a unidade), respeitando o peso.
+    let taken = 0;
+    while (entry.qty > 0 && this.addItem(entry.id, 1, true)) { entry.qty -= 1; taken += 1; }
+    if (!taken) {
+      this.toast(`Mochila cheia (${this.bagWeight().toFixed(1)}/${BAG_CAPACITY} kg)! Largue algo com I.`);
+      return false;
+    }
+    if (entry.qty <= 0) furn.loot.splice(index, 1);
+    this.afterLootChange(furn);
+    this.toast(`Pegou ${ITEM_DEFS[entry.id].name} ×${taken}.`);
+    return true;
+  }
+
+  takeAllLoot() {
+    const furn = this.lootOpen;
+    if (!furn || !furn.loot.length) return;
+    let taken = 0;
+    for (let i = furn.loot.length - 1; i >= 0; i--) {
+      const entry = furn.loot[i];
+      while (entry.qty > 0 && this.addItem(entry.id, 1, true)) { entry.qty -= 1; taken += 1; }
+      if (entry.qty <= 0) furn.loot.splice(i, 1);
+    }
+    this.afterLootChange(furn);
+    this.toast(taken ? `Pegou ${taken} ${taken === 1 ? 'item' : 'itens'}.` +
+      (furn.loot.length ? ' O resto não coube na mochila.' : '')
+      : 'Nada coube: mochila cheia!');
+  }
+
+  afterLootChange(furn) {
+    if (!furn.loot.length && !furn.looted) {
+      furn.looted = true;
+      furn.spr.setTint(0x8a8a7a); // móvel remexido/vazio fica apagado
+    }
+    this.emitNoise(furn.x, furn.y, 3);
+    this.playSound('loot');
+    this.updateCombatHud();
+    this.renderLoot();
+  }
+
+  itemIconUrl(id) {
+    const def = ITEM_DEFS[id];
+    if (def && this.iconUrls[def.icon]) return this.iconUrls[def.icon];
+    if (def && window.SPRITES[def.icon]) return window.SPRITES[def.icon];
+    return window.SPRITES[id] || '';
+  }
+
+  renderInventory() {
+    const grid = document.getElementById('inv-grid');
+    if (!grid) return;
+    const kg = this.bagWeight();
+    document.getElementById('inv-peso').textContent =
+      `Peso ${kg.toFixed(1)}/${BAG_CAPACITY} kg` + (kg > BAG_COMFORT ? ' — pesado, você anda mais lento' : '');
+    document.getElementById('inv-peso-fill').style.width =
+      Math.min(100, kg / BAG_CAPACITY * 100) + '%';
+    const entries = Object.entries(this.bag).filter(([, q]) => q > 0);
+    if (!entries.length) {
+      grid.innerHTML = '<p class="panel-empty">Mochila vazia. Saqueie móveis com E.</p>';
+      return;
+    }
+    grid.innerHTML = entries.map(([id, qty]) => {
+      const def = ITEM_DEFS[id];
+      const equipped = def.weapon !== undefined && this.weaponIdx === def.weapon;
+      const mainBtn = def.weapon !== undefined
+        ? `<button type="button" data-act="equip" data-id="${id}" ${equipped ? 'disabled' : ''}>${equipped ? 'Na mão' : 'Equipar'}</button>`
+        : `<button type="button" data-act="use" data-id="${id}">Usar</button>`;
+      return `<div class="inv-slot">
+        <img src="${this.itemIconUrl(id)}" alt="${def.name}">
+        <div class="inv-name">${def.name}${qty > 1 ? ' ×' + qty : ''}</div>
+        <div class="inv-kg">${(def.weight * qty).toFixed(1)} kg</div>
+        <div class="inv-btns">${mainBtn}<button type="button" data-act="drop" data-id="${id}">Largar</button></div>
+      </div>`;
+    }).join('');
+    grid.querySelectorAll('button[data-act]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        if (btn.dataset.act === 'use') this.useItem(id);
+        else if (btn.dataset.act === 'equip') { this.equip(ITEM_DEFS[id].weapon); this.renderInventory(); }
+        else if (btn.dataset.act === 'drop') this.dropItem(id);
+      });
+    });
+  }
+
+  useItem(id) {
+    const def = ITEM_DEFS[id];
+    if (!def || !(this.bag[id] > 0)) return false;
+    if (def.heal) {
+      if (this.hp >= this.maxHp) { this.toast('Vida cheia. Guarde para depois.'); return false; }
+      this.removeItem(id, 1);
+      this.hp = Math.min(this.maxHp, this.hp + def.heal);
+      this.playSound('eat');
+      this.toast(`${def.name}: +${def.heal} de vida (${Math.ceil(this.hp)}/${this.maxHp}).`);
+    } else if (def.ammo) {
+      this.removeItem(id, 1);
+      this.reserve += def.ammo;
+      this.playSound('reload');
+      this.toast(`Munição guardada: +${def.ammo} na reserva (${this.reserve}). R recarrega.`);
+    } else return false;
+    this.updateCombatHud();
+    this.renderInventory();
+    return true;
+  }
+
+  dropItem(id) {
+    if (!(this.bag[id] > 0)) return false;
+    // Não larga a única arma que está na mão sem ter outra? Pode: fica com
+    // a próxima possuída; se for a última, continua equipada até pegar outra.
+    this.removeItem(id, 1);
+    const gx = Math.round(this.player.x + (this.player.flip ? -0.7 : 0.7));
+    const gy = Math.round(this.player.y + 0.4);
+    this.spawnGroundItem(id, gx, gy, 1);
+    if (ITEM_DEFS[id].weapon !== undefined && !this.ownsWeapon(this.weaponIdx)) {
+      const next = WEAPONS.findIndex((w, i) => this.ownsWeapon(i));
+      if (next >= 0) this.weaponIdx = next;
+    }
+    this.playSound('click');
+    this.toast(`Largou ${ITEM_DEFS[id].name} no chão.`);
+    this.updateCombatHud();
+    this.renderInventory();
+    return true;
+  }
+
+  // Item pegável no chão (arma, caixa de munição ou item largado).
+  spawnGroundItem(id, x, y, qty = 1, label = null) {
+    const isBox = id === 'caixa-municao';
+    const tex = isBox ? 'municao' : (ITEM_DEFS[id] ? ITEM_DEFS[id].icon : id);
+    this.shadow(x, y, 0.8);
+    const p = iso(x, y);
+    const spr = this.add.image(p.x, p.y - 6, tex)
+      .setDisplaySize(isBox ? 62 : 58, isBox ? 63 : 58)
+      .setDepth(depthOf(x, y, -1));
+    this.tweens.add({
+      targets: spr, y: p.y - 12, duration: 900, yoyo: true, repeat: -1,
+      ease: 'Sine.easeInOut', delay: (Math.abs(x * 7 + y * 13) % 500),
+    });
+    const name = label || (isBox ? 'Caixa de munição' : ITEM_DEFS[id].name);
+    const ground = { id, x, y, qty, spr, name };
+    ground.interactable = {
+      x, y, ground,
+      label: () => `Pegar ${name.toLowerCase()}${qty > 1 ? ' ×' + qty : ''}`,
+      action: () => this.pickupGround(ground),
+    };
+    this.groundItems.push(ground);
+    this.interactables.push(ground.interactable);
+    return ground;
+  }
+
+  pickupGround(ground) {
+    if (ground.id === 'caixa-municao') {
+      this.reserve += 12;
+      this.toast('Caixa de munição: +12 balas na reserva. Aperte R para recarregar.');
+      this.playSound('reload');
+    } else {
+      if (!this.addItem(ground.id, ground.qty)) return false;
+      const def = ITEM_DEFS[ground.id];
+      this.playSound('pickup');
+      if (def.weapon !== undefined) {
+        if (ground.id === 'pistola' && this.ammo === 0 && this.reserve === 0) {
+          this.ammo = MAG_SIZE; // pistola achada vem com o pente cheio
+          this.toast('Pegou a pistola (pente cheio)! Clique atira, R recarrega.');
+        } else this.toast(`Pegou ${def.name.toLowerCase()}! Já está na sua mão.`);
+        this.weaponIdx = def.weapon;
+      } else {
+        this.toast(`Pegou ${def.name.toLowerCase()}${ground.qty > 1 ? ' ×' + ground.qty : ''}.`);
+      }
+    }
+    ground.spr.setVisible(false);
+    this.groundItems = this.groundItems.filter(g => g !== ground);
+    this.interactables = this.interactables.filter(it => it !== ground.interactable);
+    this.near = null;
+    this.updateCombatHud();
+    return true;
+  }
+
+  // Ícones pixel-art desenhados por código (comida/água/curativo/munição/
+  // mochila) na paleta das imagens: contorno escuro, cores chapadas.
+  makeIconTextures() {
+    const draw = (key, painter) => {
+      if (this.textures.exists(key)) return;
+      const tex = this.textures.createCanvas(key, 48, 48);
+      const ctx = tex.getContext();
+      const px = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x * 3, y * 3, w * 3, h * 3); };
+      painter(px);
+      tex.refresh();
+      this.iconUrls[key] = tex.canvas.toDataURL();
+    };
+    const OUT = '#2a2118';
+    draw('icon-lata', px => { // lata com rótulo vermelho
+      px(4, 2, 8, 1, OUT); px(4, 3, 8, 10, '#9aa0a2'); px(4, 3, 2, 10, '#c8ced0');
+      px(4, 6, 8, 4, '#a03a2c'); px(6, 7, 4, 2, '#e8dcc0'); px(4, 13, 8, 1, OUT);
+    });
+    draw('icon-barra', px => { // barra de cereal na embalagem marrom
+      px(2, 6, 12, 5, OUT); px(3, 7, 10, 3, '#8a5a33'); px(3, 7, 10, 1, '#c98d4e');
+      px(6, 7, 4, 3, '#e8dcc0'); px(7, 8, 2, 1, '#a03a2c');
+    });
+    draw('icon-agua', px => { // garrafa azul
+      px(7, 1, 2, 2, '#3a5a7a'); px(6, 3, 4, 2, '#7fb2d9'); px(5, 5, 6, 9, '#4a86b8');
+      px(6, 6, 2, 7, '#a8d2ee'); px(5, 9, 6, 2, '#e8dcc0'); px(5, 14, 6, 1, OUT);
+    });
+    draw('icon-curativo', px => { // curativo bege com cruz vermelha
+      px(2, 5, 12, 6, OUT); px(3, 6, 10, 4, '#e3d3ae'); px(7, 6, 2, 4, '#b03a2e');
+      px(6, 7, 4, 2, '#b03a2e'); px(3, 6, 1, 4, '#c9b586'); px(12, 6, 1, 4, '#c9b586');
+    });
+    draw('icon-balas', px => { // três balas de latão
+      for (const x of [3, 7, 11]) {
+        px(x, 3, 2, 3, '#d8b45a'); px(x, 6, 2, 6, '#b8862e'); px(x, 12, 2, 2, '#6d5a33');
+      }
+    });
+    draw('icon-mochila', px => { // mochila verde-musgo
+      px(5, 2, 6, 2, OUT); px(4, 4, 8, 10, '#5c6e3e'); px(4, 4, 8, 2, '#6d8149');
+      px(6, 8, 4, 4, '#47552e'); px(7, 9, 2, 1, '#c9a13b'); px(3, 6, 1, 6, '#47552e');
+      px(12, 6, 1, 6, '#47552e');
+    });
+  }
+
   // ------------------------------------------------- teste automatizado (?autotest=1)
   async runAutotest() {
     const out = { errors: [] };
@@ -1011,7 +1363,53 @@ class GameScene extends Phaser.Scene {
       this.simInput = null;
       out.enteredHouse = this.player.y < door.y;
 
+      // ---- Etapa 3: saque, peso, arma do chão, curativo, largar/repegar
+      out.startsOnlyTaco = this.ownsWeapon(0) && !this.ownsWeapon(1) &&
+                           !this.ownsWeapon(2) && !this.ownsWeapon(3);
+      const furn0 = this.furniture[0];
+      const weightBeforeLoot = this.bagWeight();
+      this.openLoot(furn0);
+      this.takeAllLoot();
+      this.closeLoot();
+      out.lootGivesItems = furn0.loot.length === 0 && furn0.looted &&
+                           this.bagWeight() > weightBeforeLoot;
+      // Peso limita: encher de latas até recusar; pesado anda mais lento.
+      let guard = 0;
+      while (this.addItem('lata', 1, true) && guard++ < 60) { /* enche */ }
+      out.weightLimits = this.bagWeight() <= BAG_CAPACITY && !this.canCarry('machado', 1);
+      out.heavyIsSlower = this.speedFactor() < 0.85;
+      this.bag = { taco: 1 }; this.updateCombatHud(); // esvazia p/ resto do teste
+      // Arma do chão: faca na segunda casa habilita a troca.
+      const facaGround = this.groundItems.find(g => g.id === 'faca');
+      this.player.x = facaGround.x; this.player.y = facaGround.y + 1;
+      this.updateInteractPrompt();
+      this.interact();
+      this.equip(1);
+      out.groundWeaponPickup = this.ownsWeapon(1) && this.weaponIdx === 1 &&
+                               !this.groundItems.includes(facaGround);
+      // Curativo restaura vida.
+      this.addItem('curativo', 1, true);
+      this.hp = 50;
+      const usedBandage = this.useItem('curativo');
+      out.bandageHeals = usedBandage && this.hp > 50 && !(this.bag.curativo > 0);
+      // Largar e repegar.
+      this.addItem('lata', 1, true);
+      const lataBefore = this.bag.lata;
+      this.dropItem('lata');
+      const dropped = this.groundItems.find(g => g.id === 'lata');
+      out.dropWorks = !!dropped && (this.bag.lata || 0) === lataBefore - 1;
+      this.player.x = dropped.x; this.player.y = dropped.y;
+      this.updateInteractPrompt();
+      this.interact();
+      out.repickupWorks = (this.bag.lata || 0) === lataBefore &&
+                          !this.groundItems.includes(dropped);
+      this.hp = 100; this.updateCombatHud();
+
       // ---- Etapa 2: perseguição, melee, tiro, dano no jogador
+      // (machado/pistola concedidos aqui: no jogo normal pega-se do chão)
+      this.addItem('machado', 1, true);
+      this.addItem('pistola', 1, true);
+      this.ammo = MAG_SIZE; this.reserve = 16;
       // Rua livre (13,12) como arena; zumbis longe são parados no lugar.
       this.player.x = 13; this.player.y = 12;
       for (const z of this.zombies) { z.state = 'wander'; z.wanderTimer = 999; z.targetX = z.x; z.targetY = z.y; }
@@ -1056,6 +1454,9 @@ class GameScene extends Phaser.Scene {
       out.end = { x: +this.player.x.toFixed(2), y: +this.player.y.toFixed(2) };
       out.ok = out.moved && out.wallBlocked && out.treeBlocked && out.roadFree &&
                out.doorClosedBlocks && out.promptNearDoor && out.doorOpened && out.enteredHouse &&
+               out.startsOnlyTaco && out.lootGivesItems && out.weightLimits &&
+               out.heavyIsSlower && out.groundWeaponPickup && out.bandageHeals &&
+               out.dropWorks && out.repickupWorks &&
                out.zombieChases && out.meleeKills && out.shotSpendsAmmo && out.shotKills &&
                out.playerTakesDamage;
       done();
