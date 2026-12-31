@@ -79,13 +79,30 @@ class GameScene extends Phaser.Scene {
   }
 
   preload() {
+    // Sprites são data URIs embutidas: carregar via Image + addImage,
+    // sem o loader do Phaser (que pode travar com data URI em alguns
+    // navegadores e nunca chamar o create).
     if (window.__bootStatus) window.__bootStatus('Carregando as imagens…');
-    for (const [key, uri] of Object.entries(window.SPRITES)) {
-      this.load.image(key, uri);
-    }
   }
 
   create() {
+    const entries = Object.entries(window.SPRITES);
+    let done = 0;
+    const jobs = entries.map(([key, uri]) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        if (!this.textures.exists(key)) this.textures.addImage(key, img);
+        done += 1;
+        if (window.__bootStatus) window.__bootStatus('Carregando as imagens… ' + done + '/' + entries.length);
+        resolve();
+      };
+      img.onerror = () => { done += 1; resolve(); };
+      img.src = uri;
+    }));
+    Promise.all(jobs).then(() => this.buildAll());
+  }
+
+  buildAll() {
     this.makeShadowTexture();
     this.buildGround();
     this.buildBuildings();
