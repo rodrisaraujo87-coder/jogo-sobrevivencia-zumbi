@@ -607,8 +607,10 @@ new Phaser.Game({
   parent: 'game',
   backgroundColor: '#3d4a30',
   pixelArt: true,
+  audio: { noAudio: true }, // Etapa 1 sem som: não trava esperando áudio
+  fps: { forceSetTimeOut: true }, // não depende de requestAnimationFrame p/ bootar
   // RESIZE (não FIT 1280x720): no celular em retrato o jogo ocupa a tela
   // inteira em vez de virar uma faixa pequena deitada no meio da tela.
-  scale: { mode: Phaser.Scale.RESIZE, parent: 'game', width: '100%', height: '100%' },
+  scale: { mode: Phaser.Scale.RESIZE, parent: 'game', width: window.innerWidth, height: window.innerHeight },
   scene: [GameScene],
 });
