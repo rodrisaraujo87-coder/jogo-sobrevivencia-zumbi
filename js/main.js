@@ -79,6 +79,7 @@ class GameScene extends Phaser.Scene {
   }
 
   preload() {
+    if (window.__bootStatus) window.__bootStatus('Carregando as imagens…');
     for (const [key, uri] of Object.entries(window.SPRITES)) {
       this.load.image(key, uri);
     }
@@ -95,6 +96,7 @@ class GameScene extends Phaser.Scene {
     this.setupInput();
     this.setupHud();
     window.TERRA_MORTA = { scene: this }; // gancho para testes automatizados
+    if (window.__bootStatus) window.__bootStatus('Pronto! Toque em Jogar.');
     if (params.has('shot') || params.has('autotest') || window.__playQueued) this.startGame(true);
     if (params.has('autotest')) this.runAutotest();
   }

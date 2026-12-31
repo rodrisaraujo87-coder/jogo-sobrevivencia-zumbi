@@ -42,6 +42,7 @@
       Nesta etapa você testa as imagens, o mapa e o movimento — os zumbis ainda
       são só prévia visual (combate é a Etapa 2).</p>
     <button id="btn-play" type="button">▶ Jogar</button>
+    <p id="boot-status" class="desc">Carregando o motor do jogo…</p>
     <div class="controls">
       <p><b>PC:</b> WASD ou setas para andar · mouse mira · <b>E</b> interage (portas) · <b>I</b> inventário · <b>N</b> prévia de noite</p>
       <p><b>Celular:</b> joystick esquerdo para andar · botões <b>E</b> e <b>I</b> à direita</p>
@@ -65,6 +66,8 @@
 // nunca menu morto sem explicação.
 (function () {
   var btn = document.getElementById('btn-play');
+  function status(t){ var e=document.getElementById('boot-status'); if(e) e.textContent=t; }
+  window.__bootStatus = status;
   window.__playQueued = false;
   btn.addEventListener('click', function () {
     if (window.TERRA_MORTA && window.TERRA_MORTA.scene) return; // cena pronta: handler dela inicia
@@ -81,10 +84,11 @@
     t.src = src; t.onload = ok; t.onerror = err;
     document.body.appendChild(t);
   }
-  function start() { load('js/main.js', function () {}, fail); }
+  function start() { status('Motor carregado. Preparando o mapa…'); load('js/main.js', function () {}, fail); }
   load('https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js', start, function () {
     load('https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js', start, fail);
   });
+setTimeout(function(){ if(!window.TERRA_MORTA) status('O carregamento está demorando. Confira sua internet e recarregue a página.'); }, 10000);
 })();
 </script>
 </body>
