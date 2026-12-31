@@ -1,4 +1,4 @@
-/* TERRA MORTA — Etapa 1. Identidade visual tirada das imagens do Rodrigo:
+/* TERRA MORTA — Etapa 2. Identidade visual tirada das imagens do Rodrigo:
    verde-musgo, marrom terra, reboco claro e vermelho sangue discreto. */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html, body {
@@ -119,3 +119,24 @@ html, body {
   #prompt { bottom: 168px; font-size: 14px; }
   #toast { bottom: 216px; font-size: 14px; }
 }
+
+/* ---------- Combate (Etapa 2) ---------- */
+#hud-vida { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: #e8dfc8; }
+#hud-vida-barra { display: inline-block; width: 130px; height: 11px; border: 2px solid rgba(220,228,196,.6);
+  background: rgba(20,16,10,.8); border-radius: 4px; overflow: hidden; }
+#hud-vida-fill { display: block; height: 100%; width: 100%; background: #7da453; transition: width .2s; }
+#hud-arma { display: block; margin-top: 3px; font-size: 13px; font-weight: bold; color: #f0d9a0;
+  text-shadow: 1px 1px 0 #3a2a1a; }
+#hurt-flash { position: fixed; inset: 0; z-index: 25; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(176,58,46,0) 40%, rgba(176,58,46,.55) 100%); }
+#death { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center;
+  background: rgba(24, 6, 6, .78); padding: 16px; }
+#death-box { text-align: center; background: rgba(34, 16, 14, .97); border: 3px solid #8a3324;
+  border-radius: 10px; padding: 30px 34px; box-shadow: 0 12px 40px rgba(0,0,0,.7); }
+#death-box h1 { font-size: 42px; letter-spacing: 4px; color: #d96a55; text-shadow: 3px 3px 0 #2a0d08; }
+#death-box p { margin: 12px 0 20px; color: #d8c9bd; font-size: 15px; }
+#btn-restart { padding: 13px 38px; font: inherit; font-size: 18px; font-weight: bold; cursor: pointer;
+  color: #f4ecd6; background: #7a3b2a; border: 3px solid #b06a4a; border-radius: 8px; }
+#touch-buttons #btn-atk { width: 84px; height: 84px; font-size: 34px;
+  background: rgba(150, 48, 36, .78); border-color: rgba(255, 190, 170, .8); }
+#touch-buttons #btn-troca { width: 56px; height: 56px; font-size: 24px; background: rgba(70, 84, 96, .72); }

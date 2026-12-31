@@ -4,10 +4,11 @@ Jogo de sobrevivência zumbi 2D isométrico em pixel art para PC e celular,
 feito em HTML5 com o motor [Phaser 3](https://phaser.io). Nome, mapa e arte
 próprios, inspirado no estilo de sobrevivência isométrica (Project Zomboid).
 
-## Etapa atual: 1 — imagens, mapa e movimento
+## Etapa atual: 2 — zumbis e combate
 
-Esta branch (`etapa1-imagens-mapa-movimento`) entrega **só a Etapa 1** e está
-aguardando a aprovação do Rodrigo antes da Etapa 2. **Não mergear ainda.**
+Etapa 1 aprovada por Rodrigo e mergeada na main (PR #1). Esta branch
+(`etapa2-zumbis-combate`) entrega a **Etapa 2** e aguarda o teste/aprovação
+dele. **Não mergear ainda.** Detalhes em `docs/etapa2.md`.
 
 O que já funciona:
 
@@ -23,15 +24,17 @@ O que já funciona:
 - Colisão com paredes, árvores, carro, móveis, NPC, zumbis e bordas do mapa.
 - **Portas abrem e fecham** com `E` (ou botão no celular) e só bloqueiam
   fechadas. Paredes da frente ficam transparentes com o jogador dentro da casa.
-- Zumbis e NPC **balançam e espelham** de leve — é prévia visual; perseguição
-  e combate são a Etapa 2.
+- **Zumbis caçam**: enxergam (cone de visão + linha de visão), ouvem barulho
+  (tiro atrai de longe), perseguem em grupo sem empilhar e atacam de perto.
+- **Combate**: taco, faca, machado e pistola com munição limitada (`R`
+  recarrega; caixa no mercado dá +12). HUD de vida/arma/zumbis restantes,
+  tela de morte com reinício e sons gerados via WebAudio.
 - `I` abre a prévia do inventário; `N` mostra uma prévia visual de noite.
 
 O que ainda **não** tem (vem nas próximas etapas, nesta ordem):
 
-1. ~~Imagens, mapa e movimento~~ ✅ (esta etapa)
-2. Zumbis e combate (enxergar, ouvir barulho, andar em grupo; corpo a corpo
-   e pistola com munição limitada)
+1. ~~Imagens, mapa e movimento~~ ✅ (aprovada e mergeada)
+2. ~~Zumbis e combate~~ 🧪 (esta etapa, aguardando aprovação)
 3. Saque em móveis e inventário com peso
 4. Necessidades e ferimentos (fome, sede, cansaço, sono; sangramento,
    curativo e infecção por mordida)
@@ -43,10 +46,11 @@ Abra o `index.html` num navegador (ou sirva a pasta, ex.:
 `python3 -m http.server` e acesse `http://localhost:8000`). Clique em
 **Jogar**.
 
-- **PC:** `WASD` ou setas andam · mouse indica o lado que o personagem
-  encara · `E` interage (portas, móveis, itens) · `I` inventário (prévia) ·
-  `N` prévia de noite
-- **Celular:** joystick virtual à esquerda anda · botões `E` e `I` à direita
+- **PC:** `WASD`/setas andam · mouse mira · **clique** (ou espaço) ataca/atira ·
+  `1-4`/`Q` troca de arma · `R` recarrega · `E` interage · `I` inventário
+  (prévia) · `N` prévia de noite
+- **Celular:** joystick anda · botão vermelho ⚔ ataca com mira automática ·
+  `⇄` troca de arma · `E` interage · `I` inventário
 
 ## As 24 imagens usadas
 

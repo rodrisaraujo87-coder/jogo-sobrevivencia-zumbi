@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>TERRA MORTA — Etapa 1</title>
+<title>TERRA MORTA — Etapa 2</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -13,10 +13,12 @@
 <div id="hud">
   <div id="hud-left">
     <span id="hud-title">TERRA MORTA</span>
-    <span id="hud-stage">Etapa 1 · imagens, mapa e movimento</span>
+    <span id="hud-stage">Etapa 2 · zumbis e combate</span>
+    <span id="hud-vida"><span id="hud-vida-texto">Vida 100</span><span id="hud-vida-barra"><span id="hud-vida-fill"></span></span></span>
+    <span id="hud-arma">Taco · zumbis: 6</span>
   </div>
   <div id="hud-right">
-    <span id="hud-hint">WASD anda · E interage · I inventário · N noite (prévia)</span>
+    <span id="hud-hint">WASD anda · clique ataca · 1-4/Q arma · R recarrega · E interage · I inventário</span>
     <span id="hud-fps">-- FPS</span>
   </div>
 </div>
@@ -37,15 +39,15 @@
 <div id="menu">
   <div id="menu-box">
     <h1>TERRA MORTA</h1>
-    <p class="subtitle">Sobrevivência zumbi isométrica · Etapa 1</p>
-    <p class="desc">Explore a cidadezinha: ruas, duas casas, o mercado e a floresta.
-      Nesta etapa você testa as imagens, o mapa e o movimento — os zumbis ainda
-      são só prévia visual (combate é a Etapa 2).</p>
+    <p class="subtitle">Sobrevivência zumbi isométrica · Etapa 2</p>
+    <p class="desc">Agora eles caçam: enxergam, ouvem o tiro de longe e vêm em grupo.
+      Lute com taco, faca, machado e pistola — mas cuidado, munição é pouca
+      e a caixa extra fica no mercado.</p>
     <button id="btn-play" type="button">▶ Jogar</button>
     <p id="boot-status" class="desc">Carregando o motor do jogo…</p>
     <div class="controls">
-      <p><b>PC:</b> WASD ou setas para andar · mouse mira · <b>E</b> interage (portas) · <b>I</b> inventário · <b>N</b> prévia de noite</p>
-      <p><b>Celular:</b> joystick esquerdo para andar · botões <b>E</b> e <b>I</b> à direita</p>
+      <p><b>PC:</b> WASD anda · mouse mira · <b>clique</b> ataca/atira · <b>1-4/Q</b> troca de arma · <b>R</b> recarrega · <b>E</b> interage · <b>I</b> inventário</p>
+      <p><b>Celular:</b> joystick anda · botão <b>vermelho</b> ataca (mira automática) · <b>⇄</b> troca de arma · <b>E</b> interage · <b>I</b> inventário</p>
     </div>
   </div>
 </div>
@@ -54,7 +56,20 @@
 <div id="joystick" class="hidden"><div id="joy-knob"></div></div>
 <div id="touch-buttons" class="hidden">
   <button id="btn-i" type="button">I</button>
+  <button id="btn-troca" type="button">⇄</button>
   <button id="btn-e" type="button">E</button>
+  <button id="btn-atk" type="button">⚔</button>
+</div>
+
+<div id="hurt-flash" class="hidden"></div>
+
+<!-- Morte (morte permanente/save são a Etapa 5; aqui só reinicia) -->
+<div id="death" class="hidden">
+  <div id="death-box">
+    <h1>VOCÊ MORREU</h1>
+    <p>Os mortos tomaram a cidadezinha desta vez.</p>
+    <button id="btn-restart" type="button">↻ Tentar de novo</button>
+  </div>
 </div>
 
 <div id="test-result" style="display:none"></div>
