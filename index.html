@@ -58,8 +58,34 @@
 
 <div id="test-result" style="display:none"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
 <script src="js/assets.js"></script>
-<script src="js/main.js"></script>
+<script>
+// Boot resiliente: se um CDN do Phaser falhar, tenta o outro; o botão
+// Jogar responde desde já (enfileira o início) e erro vira texto visível,
+// nunca menu morto sem explicação.
+(function () {
+  var btn = document.getElementById('btn-play');
+  window.__playQueued = false;
+  btn.addEventListener('click', function () {
+    if (window.TERRA_MORTA && window.TERRA_MORTA.scene) return; // cena pronta: handler dela inicia
+    window.__playQueued = true;
+    btn.textContent = 'Carregando…';
+  });
+  function fail() {
+    btn.textContent = '▶ Jogar';
+    var d = document.querySelector('#menu-box .desc');
+    if (d) d.textContent = 'Não consegui carregar o motor do jogo. Confira sua internet e recarregue a página.';
+  }
+  function load(src, ok, err) {
+    var t = document.createElement('script');
+    t.src = src; t.onload = ok; t.onerror = err;
+    document.body.appendChild(t);
+  }
+  function start() { load('js/main.js', function () {}, fail); }
+  load('https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js', start, function () {
+    load('https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js', start, fail);
+  });
+})();
+</script>
 </body>
 </html>

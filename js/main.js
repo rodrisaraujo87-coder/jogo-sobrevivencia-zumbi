@@ -95,7 +95,7 @@ class GameScene extends Phaser.Scene {
     this.setupInput();
     this.setupHud();
     window.TERRA_MORTA = { scene: this }; // gancho para testes automatizados
-    if (params.has('shot') || params.has('autotest')) this.startGame(true);
+    if (params.has('shot') || params.has('autotest') || window.__playQueued) this.startGame(true);
     if (params.has('autotest')) this.runAutotest();
   }
 
@@ -601,7 +601,7 @@ window.addEventListener('error', (e) => {
 });
 
 new Phaser.Game({
-  type: Phaser.AUTO,
+  type: Phaser.CANVAS, // 2D em sprites: Canvas evita falha de WebGL em aparelho/navegador fraco
   parent: 'game',
   backgroundColor: '#3d4a30',
   pixelArt: true,
