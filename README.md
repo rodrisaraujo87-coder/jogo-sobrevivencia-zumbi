@@ -4,11 +4,11 @@ Jogo de sobrevivência zumbi 2D isométrico em pixel art para PC e celular,
 feito em HTML5 com o motor [Phaser 3](https://phaser.io). Nome, mapa e arte
 próprios, inspirado no estilo de sobrevivência isométrica (Project Zomboid).
 
-## Etapa atual: 2 — zumbis e combate
+## Etapa atual: 3 — saque e inventário
 
-Etapa 1 aprovada por Rodrigo e mergeada na main (PR #1). Esta branch
-(`etapa2-zumbis-combate`) entrega a **Etapa 2** e aguarda o teste/aprovação
-dele. **Não mergear ainda.** Detalhes em `docs/etapa2.md`.
+Etapas 1 e 2 aprovadas por Rodrigo e mergeadas na main (PRs #1 e #2).
+Esta branch (`etapa3-saque-inventario`) entrega a **Etapa 3** e aguarda o
+teste/aprovação dele. **Não mergear ainda.** Detalhes em `docs/etapa3.md`.
 
 O que já funciona:
 
@@ -29,13 +29,17 @@ O que já funciona:
 - **Combate**: taco, faca, machado e pistola com munição limitada (`R`
   recarrega; caixa no mercado dá +12). HUD de vida/arma/zumbis restantes,
   tela de morte com reinício e sons gerados via WebAudio.
-- `I` abre a prévia do inventário; `N` mostra uma prévia visual de noite.
+- **Saque e mochila**: começa só com o taco; saqueie armários, geladeiras e
+  prateleiras do mercado (comida, água, curativo, munição), pegue faca,
+  machado e pistola do chão e cuide do peso — mochila de 12 kg, pesado
+  anda mais lento. `I` abre a mochila (usar/equipar/largar); `N` mostra
+  uma prévia visual de noite.
 
 O que ainda **não** tem (vem nas próximas etapas, nesta ordem):
 
 1. ~~Imagens, mapa e movimento~~ ✅ (aprovada e mergeada)
-2. ~~Zumbis e combate~~ 🧪 (esta etapa, aguardando aprovação)
-3. Saque em móveis e inventário com peso
+2. ~~Zumbis e combate~~ ✅ (aprovada e mergeada)
+3. ~~Saque em móveis e inventário com peso~~ 🧪 (esta etapa, aguardando aprovação)
 4. Necessidades e ferimentos (fome, sede, cansaço, sono; sangramento,
    curativo e infecção por mordida)
 5. Noite completa, barricadas, base, morte permanente e salvamento
@@ -47,10 +51,10 @@ Abra o `index.html` num navegador (ou sirva a pasta, ex.:
 **Jogar**.
 
 - **PC:** `WASD`/setas andam · mouse mira · **clique** (ou espaço) ataca/atira ·
-  `1-4`/`Q` troca de arma · `R` recarrega · `E` interage · `I` inventário
-  (prévia) · `N` prévia de noite
+  `E` saqueia/pega · `I` mochila · `1-4`/`Q` troca de arma (só as possuídas) ·
+  `R` recarrega · `N` prévia de noite
 - **Celular:** joystick anda · botão vermelho ⚔ ataca com mira automática ·
-  `⇄` troca de arma · `E` interage · `I` inventário
+  `E` saqueia/pega · `I` mochila · `⇄` troca de arma
 
 ## As 24 imagens usadas
 
@@ -86,11 +90,11 @@ Todas foram abertas e conferidas; nenhuma faltou ou falhou.
 ## Estrutura
 
 ```
-index.html        página, HUD, menu, inventário-prévia e controles de toque
+index.html        página, HUD, menu, mochila, painel de saque e toque
 css/style.css     visual da interface (cores tiradas das imagens)
 js/assets.js      os 24 sprites processados, embutidos em base64
-js/main.js        o jogo (Phaser): mapa, movimento, colisão, portas, HUD
-docs/etapa1.md    detalhes da etapa, adaptações e imagens que faltam
+js/main.js        o jogo (Phaser): mapa, zumbis, combate, saque, mochila
+docs/etapaN.md    detalhes de cada etapa (1 a 3)
 ```
 
 Os sprites vão embutidos em base64 porque o envio de arquivos ao GitHub pelo
